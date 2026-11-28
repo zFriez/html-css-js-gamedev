@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+   <meta charset="UTF-8">
+   <title>GameDev — Jogo de Nave</title>
+   <link rel="preconnect" href="https://fonts.googleapis.com">
+   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+   <script src="./scripts/animacao.js"></script>
+   <script src="./scripts/teclado.js"></script>
+   <script src="./scripts/colisor.js"></script>
+   <script src="./scripts/fundo.js"></script>
+   <script src="./scripts/nave.js"></script>
+   <script src="./scripts/ovni.js"></script>
+   <script src="./scripts/tiro.js"></script>
+   <script src="./scripts/spritesheet.js"></script>
+   <script src="./scripts/explosao.js"></script>
+   <script src="./scripts/powerup.js"></script>
+   <script src="./scripts/bonus.js"></script>
+   <script src="./scripts/vida.js"></script>
+   <script src="./scripts/painel.js"></script>
+   <style>
+   :root {
+      --bg-deep: #050b14;
+      --bg-panel: rgba(8, 22, 38, 0.88);
+      --cyan: #2ec4b6;
+      --cyan-dim: #1a8a80;
+      --ice: #d8e6ef;
+      --muted: #7a93a8;
+      --rank-gold: #e8c547;
+      --rank-silver: #b8c5d0;
+      --rank-bronze: #c48a4a;
+      --line: rgba(46, 196, 182, 0.35);
+   }
+
+   * { box-sizing: border-box; margin: 0; padding: 0; }
+
+   body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+         radial-gradient(ellipse 80% 60% at 50% 0%, #0d2a3d 0%, transparent 55%),
+         radial-gradient(ellipse 50% 40% at 80% 80%, #0a1f2e 0%, transparent 50%),
+         var(--bg-deep);
+      font-family: 'Rajdhani', sans-serif;
+      color: var(--ice);
+   }
+
+   .game-shell {
+      position: relative;
+      width: 500px;
+      height: 500px;
+      box-shadow:
+         0 0 0 1px var(--line),
+         0 24px 60px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+   }
+
+   #canvas_animacao {
+      display: block;
+      width: 500px;
+      height: 500px;
+      background: #000;
+   }
+
+   /* —— Tela inicial —— */
+   #tela-inicial {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 32px 32px;
+      background:
+         linear-gradient(180deg, rgba(5, 11, 20, 0.55) 0%, rgba(5, 11, 20, 0.82) 100%);
+      backdrop-filter: blur(2px);
+      z-index: 10;
+      animation: fadeIn 0.6s ease-out;
+   }
+
+   #tela-inicial.visible { display: flex; }
+
+   @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+   }
+
+   @keyframes brandPulse {
+      0%, 100% { text-shadow: 0 0 20px rgba(46, 196, 182, 0.35); }
+      50%      { text-shadow: 0 0 36px rgba(46, 196, 182, 0.65); }
+   }
+
+   @keyframes ctaGlow {
+      0%, 100% { box-shadow: 0 0 0 1px var(--cyan), 0 0 18px rgba(46, 196, 182, 0.25); }
+      50%      { box-shadow: 0 0 0 1px var(--cyan), 0 0 28px rgba(46, 196, 182, 0.5); }
+   }
+
+   .brand-block {
+      text-align: center;
+      width: 100%;
+   }
+
+   .brand-logo {
+      height: 28px;
+      width: auto;
+      margin-bottom: 14px;
+      opacity: 0.9;
+      animation: fadeIn 0.8s ease-out 0.1s both;
+   }
+
+   .brand-name {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 800;
+      font-size: 42px;
+      letter-spacing: 0.12em;
+      color: var(--ice);
+      animation: brandPulse 3.5s ease-in-out infinite;
+   }
+
+   .brand-tag {
+      margin-top: 6px;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--cyan);
+   }
+
+   .ranking-panel {
+      width: 100%;
+      max-width: 340px;
+      background: var(--bg-panel);
+      border: 1px solid var(--line);
+      padding: 16px 20px 14px;
+      animation: fadeIn 0.7s ease-out 0.2s both;
+   }
+
+   .ranking-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+      text-align: center;
+   }
+
+   .ranking-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+   }
+
+   .ranking-list li {
+      display: grid;
+      grid-template-columns: 28px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      font-size: 16px;
+      font-weight: 600;
+      border-bottom: 1px solid rgba(122, 147, 168, 0.15);
+   }
+
+   .ranking-list li:last-child { border-bottom: none; }
+
+   .rank-pos {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+   }
+
+   .ranking-list li:nth-child(1) .rank-pos { color: var(--rank-gold); }
+   .ranking-list li:nth-child(2) .rank-pos { color: var(--rank-silver); }
+   .ranking-list li:nth-child(3) .rank-pos { color: var(--rank-bronze); }
+
+   .rank-nome {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--ice);
+   }
+
+   .rank-pts {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      color: var(--cyan);
+   }
+
+   .rank-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      padding: 8px 0 4px;
+   }
+
+   .btn-jogar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 180px;
+      padding: 14px 36px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: var(--bg-deep);
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--cyan-dim) 100%);
+      border: none;
+      cursor: pointer;
+      animation: ctaGlow 2.8s ease-in-out infinite;
+      transition: transform 0.15s ease, filter 0.15s ease;
+   }
+
+   .btn-jogar:hover {
+      transform: scale(1.04);
+      filter: brightness(1.08);
+   }
+
+   .btn-jogar:active { transform: scale(0.98); }
+
+   .cta-block {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+   }
+
+   .controls-hint {
+      margin-top: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      text-align: center;
+   }
+
+   /* Loading overlay (canvas desenha, mas mantemos tipografia alinhada) */
+   </style>
+</head>
+
+<body>
+   <div class="game-shell">
+      <canvas id="canvas_animacao" width="500" height="500"></canvas>
+
+      <div id="tela-inicial">
+         <div class="brand-block">
+            <img class="brand-logo" src="assets/unifeso.png" alt="UNIFESO">
+            <h1 class="brand-name">GameDev</h1>
+            <p class="brand-tag">Space Shooter</p>
+         </div>
+
+         <div class="ranking-panel">
+            <h2 class="ranking-title">Top 5 Ranking</h2>
+            <ol class="ranking-list" id="lista-ranking"></ol>
+         </div>
+
+         <div class="cta-block">
+            <button type="button" class="btn-jogar" id="btn-jogar" onclick="iniciarJogo()">
+               Jogar
+            </button>
+            <p class="controls-hint">← → mover · Espaço atirar · Enter pausar</p>
+         </div>
+      </div>
+   </div>
+
+   <script>
+      // Canvas e Context
+      var canvas = document.getElementById('canvas_animacao');
+      var context = canvas.getContext('2d');
+
+      // Variáveis principais
+      var imagens, animacao, teclado, colisor, nave, criadorInimigos;
+      var totalImagens = 0, carregadas = 0;
+      var musicaAcao;
+      var RANKING_KEY = 'gamedev_ranking';
+
+      carregarImagens();
+      carregarMusicas();
+
+      function carregarImagens() {
+         imagens = {
+            espaco:   'fundo.png',
+            estrelas: 'fundo-estrelas.png',
+            nuvens:   'fundo-nuvens.png',
+            nave:     'nave.png',
+            ovni:     'ovni.png',
+            explosao: 'explosao.png',
+            tiro:     'tiro.png',
+            powerup:  'powerup.png',
+            bonus:    'bonus.png',
+            vida:     'vida-extra.png'
+         };
+
+         for (var i in imagens) {
+            var img = new Image();
+            img.src = 'assets/' + imagens[i];
+            img.onload = carregando;
+            totalImagens++;
+            imagens[i] = img;
+         }
+      }
+
+      function carregando() {
+         context.save();
+
+         context.drawImage(imagens.espaco, 0, 0, canvas.width, canvas.height);
+
+         // Overlay escuro
+         context.fillStyle = 'rgba(5, 11, 20, 0.55)';
+         context.fillRect(0, 0, canvas.width, canvas.height);
+
+         context.fillStyle = '#d8e6ef';
+         context.font = '700 36px Orbitron, sans-serif';
+         context.textAlign = 'center';
+         context.fillText('GameDev', canvas.width / 2, 180);
+
+         context.fillStyle = '#2ec4b6';
+         context.font = '600 16px Rajdhani, sans-serif';
+         context.fillText('CARREGANDO...', canvas.width / 2, 220);
+
+         carregadas++;
+         var tamanhoTotal = 280;
+         var tamanho = carregadas / totalImagens * tamanhoTotal;
+         var barX = (canvas.width - tamanhoTotal) / 2;
+
+         context.fillStyle = 'rgba(46, 196, 182, 0.2)';
+         context.fillRect(barX, 250, tamanhoTotal, 8);
+         context.fillStyle = '#2ec4b6';
+         context.fillRect(barX, 250, tamanho, 8);
+
+         context.restore();
+
+         if (carregadas == totalImagens) {
+            iniciarObjetos();
+            mostrarTelaInicial();
+         }
+      }
+
+      function iniciarObjetos() {
+         animacao = new Animacao(context);
+         teclado = new Teclado(document);
+         colisor = new Colisor();
+         espaco = new Fundo(context, imagens.espaco);
+         estrelas = new Fundo(context, imagens.estrelas);
+         nuvens = new Fundo(context, imagens.nuvens);
+         nave = new Nave(context, teclado, imagens.nave, imagens.explosao, imagens.tiro);
+         painel = new Painel(context, nave);
+
+         animacao.novoSprite(espaco);
+         animacao.novoSprite(estrelas);
+         animacao.novoSprite(nuvens);
+         animacao.novoSprite(painel);
+         animacao.novoSprite(nave);
+
+         colisor.novoSprite(nave);
+         animacao.novoProcessamento(colisor);
+
+         configuracoesIniciais();
+      }
+
+      function configuracoesIniciais() {
+         espaco.velocidade = 60;
+         estrelas.velocidade = 150;
+         nuvens.velocidade = 500;
+
+         nave.posicionar();
+         nave.velocidade = 200;
+
+         criacaoInimigos();
+         criacaoInimigos();
+
+         criacaoPowerups();
+         criacaoBonus();
+         criacaoVidas();
+
+         nave.acabaramVidas = function() {
+            animacao.desligar();
+            gameOver();
+         };
+
+         colisor.aoColidir = function(o1, o2) {
+            if ((o1 instanceof Tiro && o2 instanceof Ovni) || (o1 instanceof Ovni && o2 instanceof Tiro)) {
+               painel.pontuacao += 10;
+            }
+            if ((o1 instanceof Nave && o2 instanceof Bonus) || (o1 instanceof Bonus && o2 instanceof Nave)) {
+               painel.pontuacao += 5;
+            }
+         };
+      }
+
+      function criacaoInimigos() {
+         criadorInimigos = {
+            ultimoOvni: new Date().getTime(),
+
+            processar: function() {
+               var agora = new Date().getTime();
+               var decorrido = agora - this.ultimoOvni;
+
+               if (decorrido > 1000) {
+                  novoOvni();
+                  this.ultimoOvni = agora;
+               }
+            }
+         };
+
+         animacao.novoProcessamento(criadorInimigos);
+      }
+
+      function criacaoPowerups() {
+         criadorPowerups = {
+            ultimoPowerup: new Date().getTime(),
+
+            processar: function() {
+               var agora = new Date().getTime();
+               var decorrido = agora - this.ultimoPowerup;
+
+               if (decorrido > 15000) {
+                  novoPowerup();
+                  this.ultimoPowerup = agora;
+               }
+            }
+         };
+
+         animacao.novoProcessamento(criadorPowerups);
+      }
+
+      function criacaoBonus() {
+         criadorBonus = {
+            ultimoBonus: new Date().getTime(),
+
+            processar: function() {
+               var agora = new Date().getTime();
+               var decorrido = agora - this.ultimoBonus;
+
+               if (decorrido > 5000) {
+                  novoBonus();
+                  this.ultimoBonus = agora;
+               }
+            }
+         };
+
+         animacao.novoProcessamento(criadorBonus);
+      }
+
+      function criacaoVidas() {
+         criadorVidas = {
+            ultimaVida: new Date().getTime(),
+
+            processar: function() {
+               var agora = new Date().getTime();
+               var decorrido = agora - this.ultimaVida;
+
+               if (decorrido > 1000) {
+                  novaVida();
+                  this.ultimaVida = agora;
+               }
+            }
+         };
+
+         animacao.novoProcessamento(criadorVidas);
+      }
+
+      function novoOvni() {
+         var imgOvni = imagens.ovni;
+         var ovni = new Ovni(context, imgOvni, imagens.explosao);
+
+         ovni.velocidade = Math.floor(200 + Math.random() * (500 - 200 + 1));
+         ovni.x = Math.floor(Math.random() * (canvas.width - imgOvni.width + 1));
+         ovni.y = -imgOvni.height;
+
+         animacao.novoSprite(ovni);
+         colisor.novoSprite(ovni);
+      }
+
+      function novoPowerup() {
+         var imgPowerup = imagens.powerup;
+         var powerup = new Powerup(context, imgPowerup);
+
+         powerup.velocidade = Math.floor(100 + Math.random() * (300 - 100 + 1));
+         powerup.x = Math.floor(Math.random() * (canvas.width - imgPowerup.width) + 1);
+         powerup.y = -imgPowerup.height;
+
+         animacao.novoSprite(powerup);
+         colisor.novoSprite(powerup);
+      }
+
+      function novoBonus() {
+         var imgBonus = imagens.bonus;
+         var bonus = new Bonus(context, imgBonus);
+
+         bonus.velocidade = Math.floor(100 + Math.random() * (300 - 100 + 1));
+         bonus.x = Math.floor(Math.random() * (canvas.width - imgBonus.width) + 1);
+         bonus.y = -imgBonus.height;
+
+         animacao.novoSprite(bonus);
+         colisor.novoSprite(bonus);
+      }
+
+      function novaVida() {
+         var imgVida = imagens.vida;
+         var vida = new Vida(context, imgVida);
+
+         vida.velocidade = Math.floor(100 + Math.random() * (300 - 100 + 1));
+         vida.x = Math.floor(Math.random() * (canvas.width - imgVida.width) + 1);
+         vida.y = -imgVida.height;
+
+         animacao.novoSprite(vida);
+         colisor.novoSprite(vida);
+      }
+
+      function pausarJogo() {
+         if (animacao.ligado) {
+            animacao.desligar();
+            ativarTiro(false);
+            context.save();
+            context.fillStyle = 'rgba(5, 11, 20, 0.45)';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.fillStyle = '#d8e6ef';
+            context.font = '700 40px Orbitron, sans-serif';
+            context.textAlign = 'center';
+            context.fillText('PAUSADO', canvas.width / 2, 240);
+            context.restore();
+         } else {
+            criadorInimigos.ultimoOvni = new Date().getTime();
+            animacao.ligar();
+            ativarTiro(true);
+         }
+      }
+
+      function ativarTiro(ativar) {
+         if (ativar) {
+            teclado.disparou(ESPACO, function() {
+               nave.atirar();
+            });
+         } else {
+            teclado.disparou(ESPACO, null);
+         }
+      }
+
+      function carregarMusicas() {
+         musicaAcao = new Audio();
+         musicaAcao.src = 'snd/musica-acao.mp3';
+         musicaAcao.volume = 0.6; // MUDAR DEPOIS
+         musicaAcao.loop = true;
+         musicaAcao.load();
+      }
+
+      /* —— Ranking —— */
+      function obterRanking() {
+         try {
+            var raw = localStorage.getItem(RANKING_KEY);
+            return raw ? JSON.parse(raw) : [];
+         } catch (e) {
+            return [];
+         }
+      }
+
+      function salvarRanking(lista) {
+         localStorage.setItem(RANKING_KEY, JSON.stringify(lista.slice(0, 5)));
+      }
+
+      function registrarPontuacao(pontos) {
+         if (!pontos || pontos <= 0) return;
+
+         var lista = obterRanking();
+         var entraNoTop = lista.length < 5 || pontos > lista[lista.length - 1].pontos;
+
+         if (!entraNoTop) return;
+
+         var nome = prompt('Nova pontuação no Top 5!\nDigite seu nome (máx. 10 letras):', 'Piloto');
+         if (nome === null) return;
+         nome = (nome.trim() || 'Piloto').substring(0, 10).toUpperCase();
+
+         lista.push({ nome: nome, pontos: pontos });
+         lista.sort(function(a, b) { return b.pontos - a.pontos; });
+         salvarRanking(lista);
+      }
+
+      function renderizarRanking() {
+         var lista = obterRanking();
+         var el = document.getElementById('lista-ranking');
+
+         if (!lista.length) {
+            el.innerHTML = '<li class="rank-empty">Nenhum recorde ainda — seja o primeiro!</li>';
+            return;
+         }
+
+         el.innerHTML = lista.map(function(item, i) {
+            return '<li>' +
+               '<span class="rank-pos">' + (i + 1) + 'º</span>' +
+               '<span class="rank-nome">' + item.nome + '</span>' +
+               '<span class="rank-pts">' + item.pontos + '</span>' +
+               '</li>';
+         }).join('');
+      }
+
+      function mostrarTelaInicial() {
+         // Desenha o fundo animado parado sob o menu
+         context.drawImage(imagens.espaco, 0, 0, canvas.width, canvas.height);
+         renderizarRanking();
+         document.getElementById('tela-inicial').classList.add('visible');
+      }
+
+      function iniciarJogo() {
+         document.getElementById('tela-inicial').classList.remove('visible');
+
+         criadorInimigos.ultimoOvni = new Date().getTime();
+         painel.pontuacao = 0;
+
+         ativarTiro(true);
+         teclado.disparou(ENTER, pausarJogo);
+
+         musicaAcao.play();
+         animacao.ligar();
+      }
+
+      function gameOver() {
+         ativarTiro(false);
+         teclado.disparou(ENTER, null);
+
+         musicaAcao.pause();
+         musicaAcao.currentTime = 0.0;
+
+         var pontosFinais = painel.pontuacao;
+         registrarPontuacao(pontosFinais);
+
+         context.drawImage(imagens.espaco, 0, 0, canvas.width, canvas.height);
+
+         context.save();
+         context.fillStyle = 'rgba(5, 11, 20, 0.55)';
+         context.fillRect(0, 0, canvas.width, canvas.height);
+         context.textAlign = 'center';
+         context.fillStyle = '#d8e6ef';
+         context.font = '700 42px Orbitron, sans-serif';
+         context.fillText('GAME OVER', canvas.width / 2, 200);
+         context.fillStyle = '#2ec4b6';
+         context.font = '600 20px Rajdhani, sans-serif';
+         context.fillText('Pontuação: ' + pontosFinais, canvas.width / 2, 245);
+         context.restore();
+
+         nave.vidasExtras = 3;
+         nave.posicionar();
+         animacao.novoSprite(nave);
+         colisor.novoSprite(nave);
+
+         removerInimigos();
+         mostrarTelaInicial();
+      }
+
+      function removerInimigos() {
+         for (var i in animacao.sprites) {
+            if (animacao.sprites[i] instanceof Ovni)
+               animacao.excluirSprite(animacao.sprites[i]);
+         }
+      }
+   </script>
+</body>
+</html>
